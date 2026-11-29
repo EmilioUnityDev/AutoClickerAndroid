@@ -132,11 +132,12 @@ private class FakeDevice(
 ) : DeviceIO {
     val frames = HashMap<String, Frame>()
     val taps = mutableListOf<Pair<Int, Int>>()
+    val drags = mutableListOf<Pair<Int, Int>>()
     override suspend fun tap(x: Int, y: Int, durationMs: Int) {
         taps += x to y
         transitions[screen]?.firstOrNull { (r, _) -> x in r[0]..r[2] && y in r[1]..r[3] }?.let { screen = it.second }
     }
-    override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int) { taps += x1 to y1 }
+    override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int) { drags += x1 to y1 }
     override suspend fun back() {}
     override fun frame(): Frame = frames.getOrPut(screen) { shot(screen) }
 }
@@ -333,7 +334,10 @@ class RaidJoinPhoneTest {
 
     @Test
     fun noRaidMeansNoTaps() = runTest {
-        assertTrue(play("phone_chat_pending").taps.isEmpty())
+        val dev = play("phone_chat_pending")
+        assertTrue(dev.taps.isEmpty())
+        // Sin «Join»: sube el chat 3 veces (margen izquierdo, de arriba abajo) y vuelve abajo.
+        assertTrue("arrastres ${dev.drags}", dev.drags.size >= 6 && dev.drags[0].first < 300)
     }
 
     @Test
@@ -358,8 +362,8 @@ class RaidJoinPhoneTest {
         val dev = FakeDevice("phone_chat_join", tl, w, h)
         Player(oneCycle(), dev, object : PlayerListener {}, clock = { testScheduler.currentTime }).run()
         assertEquals(775 to 718, dev.taps[0])
-        assertEquals(List(8) { 640 to 2345 }, dev.taps.subList(1, 9))
-        assertEquals(640 to 2715, dev.taps[9])
+        assertEquals(List(8) { 640 to 2345 }, dev.drags.subList(0, 8))
+        assertEquals(640 to 2715, dev.taps[1])
         assertEquals("phone_chat_pending", dev.screen)
     }
 

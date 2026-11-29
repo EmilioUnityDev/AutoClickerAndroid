@@ -24,7 +24,7 @@ interface DeviceIO {
     suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int)
     suspend fun back()
     /** Cierra y vuelve a abrir la app `pkg`. false si no se pudo. */
-    suspend fun restartApp(pkg: String): Boolean = false
+    suspend fun restartApp(pkg: String, restMs: Long = 0): Boolean = false
     /** Memoria disponible del sistema en MB (null = no se sabe). */
     fun availableMemMb(): Long? = null
     /** Último fotograma (null si no hay captura activa). */
@@ -75,7 +75,9 @@ class Player(
     private suspend fun runSteps(steps: List<Step>) {
         for (s in steps) {
             coroutineContext.ensureActive()
-            if (s.delayBeforeMs > 0) delay(s.delayBeforeMs.toLong())
+            val d = if (s is SubsequenceStep && s.delayMaxMs > s.delayBeforeMs)
+                kotlin.random.Random.nextInt(s.delayBeforeMs, s.delayMaxMs + 1) else s.delayBeforeMs
+            if (d > 0) delay(d.toLong())
             listener.step(s)
             when (s) {
                 is ClickStep -> doClick(s)
@@ -131,7 +133,11 @@ class Player(
         lastRestart = now
         listener.status("♻ Reiniciando el juego (llevaba ${(now - last) / 60_000} min" +
             (if (byMem) ", memoria libre $avail MB" else "") + ")…")
-        if (!io.restartApp(s.pkg)) {
+        // Por memoria: el juego queda cerrado un rato al azar antes de abrirlo.
+        val restMs = if (byMem && s.restMax > 0)
+            kotlin.random.Random.nextLong(s.restMin * 60_000L, s.restMax * 60_000L + 1) else 0L
+        if (restMs > 0) listener.status("♻ Juego cerrado ${restMs / 60_000} min por falta de memoria…")
+        if (!io.restartApp(s.pkg, restMs)) {
             listener.status("♻ No se pudo reiniciar el juego; se sigue.")
             return
         }

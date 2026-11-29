@@ -150,7 +150,7 @@ class RestartAppTest {
         override suspend fun tap(x: Int, y: Int, durationMs: Int) { taps += x to y }
         override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int) {}
         override suspend fun back() {}
-        override suspend fun restartApp(pkg: String): Boolean { restarts += pkg; return true }
+        override suspend fun restartApp(pkg: String, restMs: Long): Boolean { restarts += pkg; return true }
         override fun frame(): Frame? = null
     }
 
@@ -183,7 +183,7 @@ class RestartAppTest {
         var mem = 2000L
         val dev = object : DeviceIO by Dev() {
             val restarts = mutableListOf<String>()
-            override suspend fun restartApp(pkg: String): Boolean { restarts += pkg; return true }
+            override suspend fun restartApp(pkg: String, restMs: Long): Boolean { restarts += pkg; return true }
             override fun availableMemMb(): Long = mem
         }
         var now = 0L

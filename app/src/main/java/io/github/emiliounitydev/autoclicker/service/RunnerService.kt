@@ -336,7 +336,7 @@ class RunnerService : Service(), DeviceIO {
      * actividad desde un servicio está permitido porque la app tiene permiso
      * para mostrarse encima (el panel).
      */
-    override suspend fun restartApp(pkg: String): Boolean {
+    override suspend fun restartApp(pkg: String, restMs: Long): Boolean {
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch == null) {
             Diag.log("juego", "no se encuentra cómo abrir $pkg")
@@ -349,6 +349,10 @@ class RunnerService : Service(), DeviceIO {
             .onFailure { Diag.log("juego", "no se pudo cerrar: $it") }
         delay(3000)
         Diag.log("juego", "cerrado · ${Diag.system(this)}")
+        if (restMs > 0) {
+            Diag.log("juego", "descanso de ${restMs / 60_000} min antes de abrirlo")
+            delay(restMs)
+        }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val ok = runCatching { startActivity(launch) }
             .onFailure { Diag.log("juego", "no se pudo abrir: $it") }.isSuccess

@@ -113,13 +113,21 @@ class SubsequenceStep(
     val steps: MutableList<Step> = mutableListOf(),
 ) : Step() {
     override val type = "subsequence"
-    override fun toJson() = base(JSONObject()).put("name", name)
-        .put("repeats", repeats ?: JSONObject.NULL)
-        .put("steps", stepsJson(steps))
+    /** Si es mayor que delayBeforeMs, la espera previa es al azar entre ambos. */
+    var delayMaxMs: Int = 0
+    override fun toJson(): JSONObject {
+        val o = base(JSONObject()).put("name", name)
+            .put("repeats", repeats ?: JSONObject.NULL)
+            .put("steps", stepsJson(steps))
+        if (delayMaxMs > delayBeforeMs) o.put("delay_max_ms", delayMaxMs)
+        return o
+    }
     override fun deepCopy() = SubsequenceStep(name, repeats, steps.map { it.deepCopy() }.toMutableList())
-        .also { it.delayBeforeMs = delayBeforeMs }
+        .also { it.delayBeforeMs = delayBeforeMs; it.delayMaxMs = delayMaxMs }
     override fun childLists() = listOf("" to steps)
     override fun label(): String {
+        if (steps.isEmpty() && repeats == 1 && delayMaxMs > delayBeforeMs)
+            return "⏸ Pausa al azar ${delayBeforeMs / 1000.0}–${delayMaxMs / 1000.0} s"
         if (steps.isEmpty() && repeats == 1) return "⏸ Pausa ${delayBeforeMs} ms"
         val t = repeats?.let { "$it×" } ?: "∞"
         return "🔁 $name ($t, ${steps.size} pasos)"
@@ -183,6 +191,9 @@ class RestartAppStep(
      * (MB; 0 = no mirar). El juego llega a consumir 1 GB en 20 min y el
      * temporizador solo no basta. */
     var belowMb: Int = 0,
+    /** Reinicio por memoria: minutos (al azar entre ambos) con el juego cerrado. */
+    var restMin: Int = 0,
+    var restMax: Int = 0,
     /** Campos de PC que no usamos (p. ej. "platform"): se conservan. */
     var extra: JSONObject? = null,
 ) : Step() {
@@ -192,9 +203,11 @@ class RestartAppStep(
         extra?.let { e -> e.keys().forEach { o.put(it, e.get(it)) } }
         o.put("name", name).put("package", pkg).put("every_min", everyMin).put("steps", stepsJson(steps))
         if (belowMb > 0) o.put("restart_below_mb", belowMb)
+        if (restMax > 0) o.put("rest_min", restMin).put("rest_max", restMax)
         return o
     }
-    override fun deepCopy() = RestartAppStep(name, pkg, everyMin, steps.map { it.deepCopy() }.toMutableList(), belowMb, extra)
+    override fun deepCopy() = RestartAppStep(name, pkg, everyMin, steps.map { it.deepCopy() }.toMutableList(), belowMb,
+        restMin, restMax, extra)
         .also { it.delayBeforeMs = delayBeforeMs }
     override fun childLists() = listOf("tras reiniciar" to steps)
     override fun label() = "♻ $name: cada $everyMin min" + if (belowMb > 0) " o con < $belowMb MB libres" else ""
@@ -332,6 +345,7 @@ fun stepFrom(o: JSONObject): Step {
             o.optInt("duration_ms", 400), o.optInt("hold_ms", 0), o.optString("space", "device"), optAnchor(o))
         "subsequence" -> SubsequenceStep(o.optString("name", "Subsecuencia"),
             if (o.isNull("repeats")) null else o.optInt("repeats", 1), stepsFrom(o.optJSONArray("steps")))
+            .also { it.delayMaxMs = o.optInt("delay_max_ms", 0) }
         "wait_image" -> WaitImageStep(o.optString("name", "Esperar imagen"),
             ColorCondition.fromJson(o.optJSONObject("condition")), o.optInt("timeout_ms", 15000),
             o.optInt("poll_ms", 80), o.optString("on_timeout", "skip"),
@@ -342,9 +356,11 @@ fun stepFrom(o: JSONObject): Step {
             conds(o.optJSONArray("also")), conds(o.optJSONArray("unless")))
         "restart_app" -> RestartAppStep(o.optString("name", "Reiniciar el juego"), o.optString("package", ""),
             o.optInt("every_min", 150), stepsFrom(o.optJSONArray("steps")), o.optInt("restart_below_mb", 0),
+            o.optInt("rest_min", 0), o.optInt("rest_max", 0),
             JSONObject().also { e ->
                 o.keys().forEach { k ->
-                    if (k !in setOf("type", "name", "package", "every_min", "steps", "restart_below_mb", "delay_before_ms"))
+                    if (k !in setOf("type", "name", "package", "every_min", "steps", "restart_below_mb", "delay_before_ms",
+                        "rest_min", "rest_max"))
                         e.put(k, o.get(k))
                 }
             }.takeIf { it.length() > 0 })

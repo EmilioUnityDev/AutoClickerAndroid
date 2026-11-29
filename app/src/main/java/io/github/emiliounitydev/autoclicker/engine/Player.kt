@@ -133,14 +133,19 @@ class Player(
         lastRestart = now
         listener.status("♻ Reiniciando el juego (llevaba ${(now - last) / 60_000} min" +
             (if (byMem) ", memoria libre $avail MB" else "") + ")…")
-        // Por memoria: el juego queda cerrado un rato al azar antes de abrirlo.
-        val restMs = if (byMem && s.restMax > 0)
+        // El juego queda cerrado un rato al azar antes de abrirlo (por memoria
+        // o por tiempo).
+        val restMs = if (s.restMax > 0)
             kotlin.random.Random.nextLong(s.restMin * 60_000L, s.restMax * 60_000L + 1) else 0L
-        if (restMs > 0) listener.status("♻ Juego cerrado ${restMs / 60_000} min por falta de memoria…")
+        if (restMs > 0) listener.status("♻ Juego cerrado ${restMs / 60_000} min (" +
+            (if (byMem) "falta de memoria" else "${s.everyMin} min jugando") + ")…")
         if (!io.restartApp(s.pkg, restMs)) {
             listener.status("♻ No se pudo reiniciar el juego; se sigue.")
             return
         }
+        // Los 60 min de juego cuentan desde que se vuelve a abrir (no desde
+        // que se cerró: el descanso no cuenta como juego).
+        lastRestart = clock()
         try {
             runSteps(s.steps)
         } catch (_: SkipIteration) {

@@ -191,7 +191,7 @@ class RestartAppStep(
      * (MB; 0 = no mirar). El juego llega a consumir 1 GB en 20 min y el
      * temporizador solo no basta. */
     var belowMb: Int = 0,
-    /** Reinicio por memoria: minutos (al azar entre ambos) con el juego cerrado. */
+    /** Minutos (al azar entre ambos) con el juego cerrado en cada reinicio. */
     var restMin: Int = 0,
     var restMax: Int = 0,
     /** Campos de PC que no usamos (p. ej. "platform"): se conservan. */

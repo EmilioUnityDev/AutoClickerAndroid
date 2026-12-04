@@ -384,7 +384,11 @@ class RunnerService : Service(), DeviceIO {
         val listener = object : PlayerListener {
             override fun status(text: String) { main.post { setStatus(text) } }
         }
-        main.post { playButton?.text = "■" }
+        // Pantalla encendida mientras corre la secuencia: con el juego cerrado
+        // (descanso de 20–60 min) nada la mantenía encendida, el móvil se
+        // bloqueaba, Android cortaba la captura y el diálogo para pedirla de
+        // nuevo no podía salir con la pantalla apagada (noche del 04-12).
+        main.post { playButton?.text = "■"; panel?.keepScreenOn = true }
         Diag.log("secuencia", "inicio «$name» · ${Diag.memory()}")
         val t0 = System.currentTimeMillis()
         job = scope.launch {
@@ -403,6 +407,7 @@ class RunnerService : Service(), DeviceIO {
                 "accesibilidad ${accText()} · ${Diag.memory()}")
             main.post {
                 playButton?.text = "▶"
+                panel?.keepScreenOn = false
                 setStatus(msg)
             }
         }

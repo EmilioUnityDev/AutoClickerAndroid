@@ -112,7 +112,7 @@ class Player(
         while (recent.size > 15) recent.removeFirst()
     }
     private var learnOn: SnapshotStep? = null
-    private var lastSnap = 0L
+    private var lastSnap = Long.MIN_VALUE / 2
     private val streaks = HashMap<SnapshotStep, LongArray>()   // [inicio, última vez, guardada]
 
     private suspend fun doSnapshot(s: SnapshotStep) {

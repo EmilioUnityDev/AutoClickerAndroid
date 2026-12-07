@@ -214,6 +214,24 @@ class RestartAppStep(
 }
 
 /**
+ * «Aprender»: si se llega aquí sin parar durante [afterMs] (p. ej. la rama
+ * «pantalla no reconocida» de un bucle), guarda una captura y las últimas
+ * acciones en `files/learn/` para revisarlas y pulir la secuencia.
+ */
+class SnapshotStep(
+    var name: String = "pantalla no reconocida",
+    var afterMs: Int = 10_000,
+    var minIntervalS: Int = 300,
+    var maxFiles: Int = 200,
+) : Step() {
+    override val type = "snapshot"
+    override fun toJson() = base(JSONObject()).put("name", name).put("after_ms", afterMs)
+        .put("min_interval_s", minIntervalS).put("max_files", maxFiles)
+    override fun deepCopy() = SnapshotStep(name, afterMs, minIntervalS, maxFiles).also { it.delayBeforeMs = delayBeforeMs }
+    override fun label() = "📸 Aprender: «$name» (tras ${afterMs / 1000} s)"
+}
+
+/**
  * Paso de un complemento que esta app no tiene (p. ej. `fishing_pull` de PC).
  * Se conserva tal cual (para no perderlo al guardar) y se salta al ejecutar.
  */
@@ -228,7 +246,7 @@ class PluginStep(val raw: JSONObject) : Step() {
 
 object Plugins {
     /** Tipos de paso del núcleo (los implementa esta app). */
-    val CORE = setOf("click", "drag", "subsequence", "wait_image", "if_image", "restart_app")
+    val CORE = setOf("click", "drag", "subsequence", "wait_image", "if_image", "restart_app", "snapshot")
 
     /** type → complemento conocido. */
     private val KNOWN = mapOf("fishing_pull" to "fishing")
@@ -354,6 +372,8 @@ fun stepFrom(o: JSONObject): Step {
             ColorCondition.fromJson(o.optJSONObject("condition")),
             stepsFrom(o.optJSONArray("then_steps")), stepsFrom(o.optJSONArray("else_steps")),
             conds(o.optJSONArray("also")), conds(o.optJSONArray("unless")))
+        "snapshot" -> SnapshotStep(o.optString("name", "pantalla no reconocida"), o.optInt("after_ms", 10_000),
+            o.optInt("min_interval_s", 300), o.optInt("max_files", 200))
         "restart_app" -> RestartAppStep(o.optString("name", "Reiniciar el juego"), o.optString("package", ""),
             o.optInt("every_min", 150), stepsFrom(o.optJSONArray("steps")), o.optInt("restart_below_mb", 0),
             o.optInt("rest_min", 0), o.optInt("rest_max", 0),

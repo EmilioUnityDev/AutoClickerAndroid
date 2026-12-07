@@ -177,6 +177,30 @@ class RestartAppTest {
     }
 
     @Test
+    fun snapshotAfterStuckOnUnknownScreen() = runTest {
+        val seq = Sequence.parse("""{"version":3,"name":"x","steps":[
+            {"type":"snapshot","name":"desconocida","after_ms":10000,"min_interval_s":60,"max_files":5}]}""")
+        val saved = mutableListOf<String>()
+        val dev = object : DeviceIO by Dev() {
+            override fun frame() = Frame(2, 2, IntArray(4))
+            override fun saveSnapshot(frame: Frame, label: String, context: List<String>, maxFiles: Int) { saved += label }
+        }
+        var now = 0L
+        val p = Player(seq, dev, object : PlayerListener {}, clock = { now })
+        for (t in 0..9) { now = t * 1000L; p.run() }      // 9 s seguidos: aún no
+        assertTrue(saved.isEmpty())
+        now = 10_000; p.run()                                // 10 s: una captura
+        now = 11_000; p.run()                                // misma racha: no repite
+        assertEquals(1, saved.size)
+        now = 20_000; p.run()                                // corte (> 3 s): racha nueva
+        for (t in 21..40) { now = t * 1000L; p.run() }       // 20 s más, pero < 60 s desde la anterior
+        assertEquals(1, saved.size)
+        for (t in 80..100) { now = t * 1000L; p.run() }      // > 60 s: otra
+        assertEquals(2, saved.size)
+        assertEquals("snapshot", Sequence.parse(seq.toJson().toString()).steps[0].type)
+    }
+
+    @Test
     fun restartsWhenMemoryIsLow() = runTest {
         val seq = Sequence.parse("""{"version":3,"name":"x","steps":[
             {"type":"restart_app","name":"r","package":"com.game","every_min":60,"restart_below_mb":1000,

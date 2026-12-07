@@ -317,6 +317,15 @@ class EditorActivity : AppCompatActivity() {
                 extrasNote(box, s.also.size, s.unless.size)
                 apply = { s.name = fn.edit.text.toString(); condApply() }
             }
+            is SnapshotStep -> {
+                val fn = Ui.field(this, box, "Nombre", s.name, numeric = false)
+                val fa = Ui.field(this, box, "Tras (ms) sin salir de aquí", s.afterMs.toString())
+                val fi = Ui.field(this, box, "Como mucho una cada (s)", s.minIntervalS.toString())
+                apply = {
+                    s.name = fn.edit.text.toString(); s.afterMs = fa.edit.int(10_000).coerceAtLeast(0)
+                    s.minIntervalS = fi.edit.int(300).coerceAtLeast(0)
+                }
+            }
             is PluginStep -> {
                 box.addView(Ui.text(this, "Paso del complemento «${s.pluginId}», no disponible en esta versión. " +
                     "Se conserva al guardar y se salta al ejecutar.\n\n${s.raw.toString(1)}", 12f))

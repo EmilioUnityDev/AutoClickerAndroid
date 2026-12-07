@@ -27,6 +27,8 @@ interface DeviceIO {
     suspend fun restartApp(pkg: String, restMs: Long = 0): Boolean = false
     /** Memoria disponible del sistema en MB (null = no se sabe). */
     fun availableMemMb(): Long? = null
+    /** Guarda una captura para aprender (ver SnapshotStep). */
+    fun saveSnapshot(frame: Frame, label: String, context: List<String>, maxFiles: Int) {}
     /** Último fotograma (null si no hay captura activa). */
     fun frame(): Frame?
     val screenWidth: Int
@@ -86,6 +88,7 @@ class Player(
                 is RestartAppStep -> doRestart(s)
                 is WaitImageStep -> doWait(s)
                 is IfImageStep -> doIf(s)
+                is SnapshotStep -> doSnapshot(s)
                 is PluginStep -> {
                     // Saltar un paso que espera algo (p. ej. «wait_number») haría
                     // que lo siguiente se ejecutase antes de tiempo: se para.
@@ -99,6 +102,53 @@ class Player(
     }
 
     // ------------------------------------------------------------ acciones
+    // ------------------------------------------------------------ aprender
+    /** Últimas acciones (para acompañar las capturas de aprendizaje). */
+    private val recent = ArrayDeque<String>()
+    private fun note(t: String) {
+        val now = clock()
+        recent.addLast("${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date(now))} $t")
+        while (recent.size > 15) recent.removeFirst()
+    }
+    private var learnOn: SnapshotStep? = null
+    private var lastSnap = 0L
+    private val streaks = HashMap<SnapshotStep, LongArray>()   // [inicio, última vez, guardada]
+
+    private suspend fun doSnapshot(s: SnapshotStep) {
+        learnOn = s
+        val now = clock()
+        val st = streaks.getOrPut(s) { longArrayOf(now, now, 0) }
+        if (now - st[1] > 3000) { st[0] = now; st[2] = 0 }   // se cortó: racha nueva
+        st[1] = now
+        if (st[2] == 0L && now - st[0] >= s.afterMs) {
+            st[2] = 1
+            snap(s, "${s.name} (${(now - st[0]) / 1000} s)")
+        }
+    }
+
+    private suspend fun snap(s: SnapshotStep, label: String) {
+        val now = clock()
+        if (now - lastSnap < s.minIntervalS * 1000L) return
+        val f = io.frame() ?: return
+        lastSnap = now
+        listener.status("📸 Captura para aprender: $label")
+        io.saveSnapshot(f, label, recent.toList(), s.maxFiles)
+    }
+
+    /** Muchos toques en el mismo sitio en poco tiempo = bucle sin avanzar. */
+    private val taps = ArrayDeque<LongArray>()
+    private suspend fun checkRepeats(x: Int, y: Int) {
+        val s = learnOn ?: return
+        val now = clock()
+        taps.addLast(longArrayOf(now, x.toLong(), y.toLong()))
+        while (taps.isNotEmpty() && now - taps.first()[0] > 120_000) taps.removeFirst()
+        val same = taps.count { kotlin.math.abs(it[1] - x) <= 20 && kotlin.math.abs(it[2] - y) <= 20 }
+        if (same >= 25) {
+            taps.clear()
+            snap(s, "toques repetidos en ($x, $y)")
+        }
+    }
+
     private suspend fun doClick(s: ClickStep) {
         if (s.button == "right") {
             checkGuards(null)
@@ -109,6 +159,8 @@ class Player(
         val y = mapper.y(s.y, s.anchorY)
         checkGuards(x to y)
         listener.tapped(x, y)
+        note("toque ($x, $y)")
+        checkRepeats(x, y)
         io.tap(x, y, s.durationMs)
     }
 
@@ -116,6 +168,7 @@ class Player(
         val x1 = mapper.x(s.x1); val y1 = mapper.y(s.y1, s.anchorY)
         checkGuards(x1 to y1)
         listener.tapped(x1, y1)
+        note("arrastre ($x1, $y1)")
         io.drag(x1, y1, mapper.x(s.x2), mapper.y(s.y2, s.anchorY), s.durationMs, s.holdMs)
     }
 
@@ -198,6 +251,7 @@ class Player(
     private suspend fun doIf(s: IfImageStep) {
         val (ok, fr) = evaluate(s.condition, s.also, s.unless)
         listener.status("Condición «${s.name}»: ${if (ok) "sí" else "no"} (f=${"%.2f".format(fr)})")
+        if (ok && s.thenSteps.isNotEmpty()) note("✓ ${s.name}")
         runSteps(if (ok) s.thenSteps else s.elseSteps)
     }
 

@@ -89,6 +89,7 @@ object Mapping {
                 is PluginStep -> warnings += "Paso de complemento «${s.pluginId}» sin mapear."
                 is SubsequenceStep -> Unit
                 is RestartAppStep -> Unit
+                is SnapshotStep -> Unit
             }
         }
         for (g in seq.guards) {

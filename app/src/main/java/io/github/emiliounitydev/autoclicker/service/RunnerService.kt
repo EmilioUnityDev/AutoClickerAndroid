@@ -362,6 +362,23 @@ class RunnerService : Service(), DeviceIO {
 
     override fun frame(): Frame? = lastFrame
 
+    override fun saveSnapshot(frame: Frame, label: String, context: List<String>, maxFiles: Int) {
+        runCatching {
+            val dir = java.io.File(filesDir, "learn").apply { mkdirs() }
+            val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
+            val slug = label.lowercase().replace(Regex("[^a-z0-9áéíóúñ]+"), "_").trim('_').take(40)
+            val png = java.io.File(dir, "${stamp}_$slug.png")
+            val bmp = android.graphics.Bitmap.createBitmap(frame.pixels, frame.width, frame.height,
+                android.graphics.Bitmap.Config.ARGB_8888)
+            png.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            bmp.recycle()
+            java.io.File(dir, "index.log").appendText(
+                "=== ${png.name} · $label\n" + context.joinToString("") { "    $it\n" })
+            dir.listFiles { f -> f.name.endsWith(".png") }?.sortedBy { it.name }?.dropLast(maxFiles)?.forEach { it.delete() }
+            Diag.log("aprender", "captura ${png.name}: $label")
+        }.onFailure { Diag.log("aprender", "no se pudo guardar: ${it.message}") }
+    }
+
     override fun availableMemMb(): Long? = runCatching {
         val mi = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)

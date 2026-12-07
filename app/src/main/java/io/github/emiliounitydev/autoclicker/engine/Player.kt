@@ -8,6 +8,7 @@ import io.github.emiliounitydev.autoclicker.model.Mapping
 import io.github.emiliounitydev.autoclicker.model.PluginStep
 import io.github.emiliounitydev.autoclicker.model.Plugins
 import io.github.emiliounitydev.autoclicker.model.RestartAppStep
+import io.github.emiliounitydev.autoclicker.model.SnapshotStep
 import io.github.emiliounitydev.autoclicker.model.Screen
 import io.github.emiliounitydev.autoclicker.model.Sequence
 import io.github.emiliounitydev.autoclicker.model.Step

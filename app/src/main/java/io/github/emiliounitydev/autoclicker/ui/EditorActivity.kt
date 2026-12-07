@@ -21,6 +21,7 @@ import io.github.emiliounitydev.autoclicker.model.ClickStep
 import io.github.emiliounitydev.autoclicker.model.ColorCondition
 import io.github.emiliounitydev.autoclicker.model.DragStep
 import io.github.emiliounitydev.autoclicker.model.RestartAppStep
+import io.github.emiliounitydev.autoclicker.model.SnapshotStep
 import io.github.emiliounitydev.autoclicker.model.IfImageStep
 import io.github.emiliounitydev.autoclicker.model.Mapping
 import io.github.emiliounitydev.autoclicker.model.PluginStep

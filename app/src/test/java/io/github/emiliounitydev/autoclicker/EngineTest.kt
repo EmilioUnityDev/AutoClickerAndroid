@@ -231,7 +231,7 @@ class RestartAppTest {
 class RaidJoinPlayerTest {
     private val t = mapOf(
         "summary" to listOf(intArrayOf(300, 1300, 600, 1370) to "chat_join"),
-        "chat_join" to listOf(intArrayOf(335, 1100, 755, 1200) to "overview_join"),
+        "chat_join" to listOf(intArrayOf(335, 770, 755, 850) to "overview_join"),
         "overview_join" to listOf(intArrayOf(200, 1470, 840, 1540) to "overview_pending",
             intArrayOf(20, 1455, 125, 1555) to "map"),
         "overview_pending" to listOf(intArrayOf(20, 1455, 125, 1555) to "map"),
@@ -252,7 +252,7 @@ class RaidJoinPlayerTest {
         assertEquals("chat_pending", dev.screen)
         // Join del chat → Join del overview → flecha atrás → botón de chat
         assertEquals(4, dev.taps.size)
-        assertTrue(dev.taps[0].second in 1100..1200)
+        assertTrue(dev.taps[0].second in 770..850)
         assertEquals(515 to 1505, dev.taps[1])
         assertEquals(70 to 1500, dev.taps[2])
         assertEquals(840 to 1235, dev.taps[3])
@@ -319,8 +319,8 @@ class RaidJoinPlayerTest {
 class RaidJoinPhoneTest {
     private val w = 1280
     private val h = 2772
-    // «Join» del chat: el de MÁS ARRIBA (y 680–754 en esta captura).
-    private val chatJoin = intArrayOf(480, 680, 1070, 760)
+    // «Join» del chat (chat nuevo del 17-12-2026; tarjeta con la barra pintada de verde).
+    private val chatJoin = intArrayOf(480, 1600, 1070, 1700)
     private val t = mapOf(
         "phone_summary" to listOf(intArrayOf(500, 2180, 780, 2270) to "phone_chat_join"),
         "phone_chat_join" to listOf(chatJoin to "phone_overview_join"),
@@ -349,7 +349,7 @@ class RaidJoinPhoneTest {
         assertEquals(6, dev.drags.size)
         assertTrue("arrastres ${dev.drags}", dev.drags.all { it.first > 1000 })
         // Join del chat → Join del overview (sin «Pending» en la prueba: atrás) → chat
-        assertEquals(listOf(775 to 718, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
+        assertEquals(listOf(775 to 1648, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
     }
 
     @Test
@@ -376,7 +376,7 @@ class RaidJoinPhoneTest {
         )
         val dev = FakeDevice("phone_chat_join", tl, w, h)
         Player(oneCycle(), dev, object : PlayerListener {}, clock = { testScheduler.currentTime }).run()
-        assertEquals(listOf(775 to 718, 996 to 2242, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
+        assertEquals(listOf(775 to 1648, 996 to 2242, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
         assertEquals("phone_chat_pending", dev.screen)
     }
 
@@ -388,7 +388,7 @@ class RaidJoinPhoneTest {
             "phone_rally_list" to listOf(intArrayOf(540, 2650, 740, 2772) to "phone_chat_pending"))
         val dev = FakeDevice("phone_chat_join", tl, w, h)
         Player(oneCycle(), dev, object : PlayerListener {}, clock = { testScheduler.currentTime }).run()
-        assertEquals(775 to 718, dev.taps[0])
+        assertEquals(775 to 1648, dev.taps[0])
         assertEquals(List(8) { 640 to 2345 }, dev.drags.subList(0, 8))
         assertEquals(640 to 2715, dev.taps[1])
         assertEquals("phone_chat_pending", dev.screen)
@@ -423,6 +423,6 @@ class RaidJoinPhoneTest {
         Mapping.remap(seq, Screen(w, h), Mapping.Mode.ANCHOR, "android", "test")
         val dev = FakeDevice("phone_chat_join", t, w, h)
         Player(seq, dev, object : PlayerListener {}, clock = { testScheduler.currentTime }).run()
-        assertEquals(listOf(775 to 718, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
+        assertEquals(listOf(775 to 1648, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
     }
 }

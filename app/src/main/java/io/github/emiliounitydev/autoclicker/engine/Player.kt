@@ -5,6 +5,7 @@ import io.github.emiliounitydev.autoclicker.model.ColorCondition
 import io.github.emiliounitydev.autoclicker.model.DragStep
 import io.github.emiliounitydev.autoclicker.model.IfImageStep
 import io.github.emiliounitydev.autoclicker.model.Mapping
+import io.github.emiliounitydev.autoclicker.model.MemoStep
 import io.github.emiliounitydev.autoclicker.model.PluginStep
 import io.github.emiliounitydev.autoclicker.model.Plugins
 import io.github.emiliounitydev.autoclicker.model.RestartAppStep
@@ -90,6 +91,7 @@ class Player(
                 is WaitImageStep -> doWait(s)
                 is IfImageStep -> doIf(s)
                 is SnapshotStep -> doSnapshot(s)
+                is MemoStep -> doMemo(s)
                 is PluginStep -> {
                     // Saltar un paso que espera algo (p. ej. «wait_number») haría
                     // que lo siguiente se ejecutase antes de tiempo: se para.
@@ -271,7 +273,35 @@ class Player(
         val f = frameOrWait()
         val sx = f.width.toDouble() / io.screenWidth
         val sy = f.height.toDouble() / io.screenHeight
-        return Vision.evalStep(f, mapper.cond(c), also.map { mapper.cond(it) }, unless.map { mapper.cond(it) }, sx, sy)
+        val memoU = unless.filter { it.color.startsWith("memo:") }
+        val res = Vision.evalStep(f, mapper.cond(c), also.map { mapper.cond(it) },
+            (if (memoU.isEmpty()) unless else unless - memoU.toSet()).map { mapper.cond(it) }, sx, sy)
+        if (!res.first || memoU.isEmpty()) return res
+        val reach = 16.0 * io.screenWidth / src.width * sy    // ±16 px de la secuencia, en px del frame
+        for (m in memoU) {
+            val mc = mapper.cond(m)
+            if (memo.has(f, m.color.substring(5), mc.x1 * sx, mc.y1 * sy, mc.x2 * sx, mc.y2 * sy, reach)) return false to res.second
+        }
+        return res
+    }
+
+    // ------------------------------------------------------------ memoria
+    private val memo = Memo(clock)
+
+    private suspend fun doMemo(s: MemoStep) {
+        when (s.op) {
+            "arm" -> {
+                val f = frameOrWait()
+                val sx = f.width.toDouble() / io.screenWidth
+                val sy = f.height.toDouble() / io.screenHeight
+                memo.arm(s.key, Memo.fingerprint(f, mapper.x(s.x1) * sx, mapper.y(s.y1, s.anchorY) * sy,
+                    mapper.x(s.x2) * sx, mapper.y(s.y2, s.anchorY) * sy))
+            }
+            "commit" -> if (memo.commit(s.key, s.ttlS)) {
+                note("🧠 recordada (${s.key})")
+                listener.status("Memoria «${s.key}»: ${s.name}")
+            }
+        }
     }
 
     /** Freno de emergencia: si hay una pantalla prohibida, parar sin tocar. */

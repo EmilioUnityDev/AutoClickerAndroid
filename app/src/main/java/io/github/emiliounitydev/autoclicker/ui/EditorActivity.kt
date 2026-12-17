@@ -22,6 +22,7 @@ import io.github.emiliounitydev.autoclicker.model.ColorCondition
 import io.github.emiliounitydev.autoclicker.model.DragStep
 import io.github.emiliounitydev.autoclicker.model.RestartAppStep
 import io.github.emiliounitydev.autoclicker.model.SnapshotStep
+import io.github.emiliounitydev.autoclicker.model.MemoStep
 import io.github.emiliounitydev.autoclicker.model.IfImageStep
 import io.github.emiliounitydev.autoclicker.model.Mapping
 import io.github.emiliounitydev.autoclicker.model.PluginStep
@@ -317,6 +318,11 @@ class EditorActivity : AppCompatActivity() {
                 val condApply = conditionForm(box, s.condition, s)
                 extrasNote(box, s.also.size, s.unless.size)
                 apply = { s.name = fn.edit.text.toString(); condApply() }
+            }
+            is MemoStep -> {
+                val fn = Ui.field(this, box, "Nombre", s.name, numeric = false)
+                val ft = Ui.field(this, box, "Recordar durante (s)", s.ttlS.toString())
+                apply = { s.name = fn.edit.text.toString(); s.ttlS = ft.edit.int(900).coerceAtLeast(0) }
             }
             is SnapshotStep -> {
                 val fn = Ui.field(this, box, "Nombre", s.name, numeric = false)

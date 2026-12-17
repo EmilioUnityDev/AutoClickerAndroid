@@ -353,6 +353,17 @@ class RaidJoinPhoneTest {
     }
 
     @Test
+    fun joinedRaidIsRememberedAndNotTappedAgain() = runTest {
+        // Raid llena: su «Join» sigue verde en el chat. Tras pulsarlo una vez
+        // (overview → atrás → chat), la MISMA tarjeta ya no se pulsa.
+        val tl = t + mapOf("phone_map" to listOf(intArrayOf(1140, 2190, 1260, 2320) to "phone_chat_join"))
+        val dev = FakeDevice("phone_chat_join", tl, w, h)
+        Player(oneCycle(), dev, object : PlayerListener {}, clock = { testScheduler.currentTime }).run()
+        assertEquals("phone_chat_join", dev.screen)
+        assertEquals(listOf(775 to 1648, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
+    }
+
+    @Test
     fun summaryIsConfirmedFirst() = runTest {
         val dev = play("phone_summary")
         assertEquals(640 to 2223, dev.taps[0])

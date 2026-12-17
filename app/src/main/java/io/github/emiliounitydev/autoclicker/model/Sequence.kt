@@ -232,6 +232,28 @@ class SnapshotStep(
 }
 
 /**
+ * Memoria de «ya visto» (ver engine/Memo): `arm` guarda la huella de la región
+ * como candidata; `commit` la recuerda [ttlS] s. Una condición con color
+ * `memo:<key>` y la misma región se cumple si la huella actual está recordada
+ * (en `unless`: no volver a pulsar lo mismo, p. ej. raids llenas).
+ */
+class MemoStep(
+    var name: String = "memoria",
+    var op: String = "arm",
+    var key: String = "memo",
+    var x1: Int = 0, var y1: Int = 0, var x2: Int = 100, var y2: Int = 100,
+    var anchorY: Double? = null,
+    var ttlS: Int = 900,
+) : Step() {
+    override val type = "memo"
+    override fun toJson() = base(JSONObject()).put("name", name).put("op", op).put("key", key)
+        .put("region", JSONArray(listOf(x1, y1, x2, y2))).put("ttl_s", ttlS)
+        .also { o -> anchorY?.let { o.put("anchor_y", it) } }
+    override fun deepCopy() = MemoStep(name, op, key, x1, y1, x2, y2, anchorY, ttlS).also { it.delayBeforeMs = delayBeforeMs }
+    override fun label() = if (op == "commit") "🧠 Recordar «$key» (${ttlS / 60} min)" else "🧠 Candidata «$key»: $name"
+}
+
+/**
  * Paso de un complemento que esta app no tiene (p. ej. `fishing_pull` de PC).
  * Se conserva tal cual (para no perderlo al guardar) y se salta al ejecutar.
  */
@@ -246,7 +268,7 @@ class PluginStep(val raw: JSONObject) : Step() {
 
 object Plugins {
     /** Tipos de paso del núcleo (los implementa esta app). */
-    val CORE = setOf("click", "drag", "subsequence", "wait_image", "if_image", "restart_app", "snapshot")
+    val CORE = setOf("click", "drag", "subsequence", "wait_image", "if_image", "restart_app", "snapshot", "memo")
 
     /** type → complemento conocido. */
     private val KNOWN = mapOf("fishing_pull" to "fishing")
@@ -372,6 +394,11 @@ fun stepFrom(o: JSONObject): Step {
             ColorCondition.fromJson(o.optJSONObject("condition")),
             stepsFrom(o.optJSONArray("then_steps")), stepsFrom(o.optJSONArray("else_steps")),
             conds(o.optJSONArray("also")), conds(o.optJSONArray("unless")))
+        "memo" -> o.optJSONArray("region").let { r ->
+            MemoStep(o.optString("name", "memoria"), o.optString("op", "arm"), o.optString("key", "memo"),
+                r?.optInt(0) ?: 0, r?.optInt(1) ?: 0, r?.optInt(2) ?: 100, r?.optInt(3) ?: 100,
+                optAnchor(o), o.optInt("ttl_s", 900))
+        }
         "snapshot" -> SnapshotStep(o.optString("name", "pantalla no reconocida"), o.optInt("after_ms", 10_000),
             o.optInt("min_interval_s", 300), o.optInt("max_files", 200))
         "restart_app" -> RestartAppStep(o.optString("name", "Reiniciar el juego"), o.optString("package", ""),

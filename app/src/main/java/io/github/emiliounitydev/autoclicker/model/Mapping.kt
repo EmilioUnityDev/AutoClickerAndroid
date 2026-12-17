@@ -90,6 +90,7 @@ object Mapping {
                 is SubsequenceStep -> Unit
                 is RestartAppStep -> Unit
                 is SnapshotStep -> Unit
+                is MemoStep -> { s.x1 = m.x(s.x1); s.y1 = m.y(s.y1, s.anchorY); s.x2 = m.x(s.x2); s.y2 = m.y(s.y2, s.anchorY); n++ }
             }
         }
         for (g in seq.guards) {

@@ -345,8 +345,9 @@ class RaidJoinPhoneTest {
     fun fullCycleFromChat() = runTest {
         val dev = play("phone_chat_join")
         assertEquals("phone_chat_pending", dev.screen)
-        // De vuelta al chat sin más «Join»: 3 arrastres arriba + 3 abajo, en el chat (no en los canales)
-        assertEquals(6, dev.drags.size)
+        // De vuelta al chat sin más «Join»: 3 arrastres arriba + 3 abajo, y luego
+        // uno hacia los mensajes nuevos en cada espera; todos en el chat (no en los canales)
+        assertTrue("arrastres ${dev.drags}", dev.drags.size >= 6)
         assertTrue("arrastres ${dev.drags}", dev.drags.all { it.first > 1000 })
         // Join del chat → Join del overview (sin «Pending» en la prueba: atrás) → chat
         assertEquals(listOf(775 to 1648, 732 to 2637, 100 to 2630, 1195 to 2253), dev.taps)
@@ -374,8 +375,9 @@ class RaidJoinPhoneTest {
     fun noRaidMeansNoTaps() = runTest {
         val dev = play("phone_chat_pending")
         assertTrue(dev.taps.isEmpty())
-        // Esperando en el chat no se desplaza (solo al volver de unirse a una raid).
-        assertTrue("arrastres ${dev.drags}", dev.drags.isEmpty())
+        // Esperando en el chat solo arrastra hacia los mensajes nuevos (por si
+        // se quedó atrás), dentro del chat (no en la lista de canales).
+        assertTrue("arrastres ${dev.drags}", dev.drags.isNotEmpty() && dev.drags.all { it.first > 1000 })
     }
 
     @Test

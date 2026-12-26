@@ -97,12 +97,14 @@ class DragStep(
     var durationMs: Int = 400, var holdMs: Int = 0,
     var space: String = "device",
     var anchorY: Double? = null,
+    /** Dedo quieto en el punto final antes de soltar (sin inercia). */
+    var endHoldMs: Int = 0,
 ) : Step() {
     override val type = "drag"
     override fun toJson() = base(JSONObject()).put("x1", x1).put("y1", y1).put("x2", x2).put("y2", y2)
         .put("duration_ms", durationMs).put("hold_ms", holdMs).put("button", "left").put("space", space)
-        .also { o -> anchorY?.let { o.put("anchor_y", it) } }
-    override fun deepCopy() = DragStep(x1, y1, x2, y2, durationMs, holdMs, space, anchorY).also { it.delayBeforeMs = delayBeforeMs }
+        .also { o -> anchorY?.let { o.put("anchor_y", it) }; if (endHoldMs > 0) o.put("end_hold_ms", endHoldMs) }
+    override fun deepCopy() = DragStep(x1, y1, x2, y2, durationMs, holdMs, space, anchorY, endHoldMs).also { it.delayBeforeMs = delayBeforeMs }
     override fun label() = "↔ Arrastre ($x1, $y1) → ($x2, $y2) · $durationMs ms"
 }
 
@@ -382,7 +384,8 @@ fun stepFrom(o: JSONObject): Step {
         "click" -> ClickStep(o.optInt("x"), o.optInt("y"), o.optInt("duration_ms", 60),
             o.optString("button", "left"), o.optString("space", "device"), optAnchor(o))
         "drag" -> DragStep(o.optInt("x1"), o.optInt("y1"), o.optInt("x2"), o.optInt("y2"),
-            o.optInt("duration_ms", 400), o.optInt("hold_ms", 0), o.optString("space", "device"), optAnchor(o))
+            o.optInt("duration_ms", 400), o.optInt("hold_ms", 0), o.optString("space", "device"), optAnchor(o),
+            o.optInt("end_hold_ms", 0))
         "subsequence" -> SubsequenceStep(o.optString("name", "Subsecuencia"),
             if (o.isNull("repeats")) null else o.optInt("repeats", 1), stepsFrom(o.optJSONArray("steps")))
             .also { it.delayMaxMs = o.optInt("delay_max_ms", 0) }

@@ -23,7 +23,7 @@ import kotlin.coroutines.coroutineContext
 interface DeviceIO {
     /** Coordenadas en píxeles de la pantalla real. */
     suspend fun tap(x: Int, y: Int, durationMs: Int)
-    suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int)
+    suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int, endHoldMs: Int = 0)
     suspend fun back()
     /** Cierra y vuelve a abrir la app `pkg`. false si no se pudo. */
     suspend fun restartApp(pkg: String, restMs: Long = 0): Boolean = false
@@ -172,7 +172,7 @@ class Player(
         checkGuards(x1 to y1)
         listener.tapped(x1, y1)
         note("arrastre ($x1, $y1)")
-        io.drag(x1, y1, mapper.x(s.x2), mapper.y(s.y2, s.anchorY), s.durationMs, s.holdMs)
+        io.drag(x1, y1, mapper.x(s.x2), mapper.y(s.y2, s.anchorY), s.durationMs, s.holdMs, s.endHoldMs)
     }
 
     private var lastRestart: Long? = null

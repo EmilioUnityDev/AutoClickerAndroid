@@ -321,8 +321,8 @@ class RunnerService : Service(), DeviceIO {
         gesture { GestureClient.tap(this, x, y, durationMs) }
     }
 
-    override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int) {
-        gesture { GestureClient.drag(this, x1, y1, x2, y2, durationMs, holdMs) }
+    override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int, endHoldMs: Int) {
+        gesture { GestureClient.drag(this, x1, y1, x2, y2, durationMs, holdMs, endHoldMs) }
     }
 
     override suspend fun back() {

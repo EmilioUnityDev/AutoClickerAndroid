@@ -8,6 +8,7 @@ import io.github.emiliounitydev.autoclicker.engine.StopSequence
 import io.github.emiliounitydev.autoclicker.engine.Vision
 import io.github.emiliounitydev.autoclicker.model.ClickStep
 import io.github.emiliounitydev.autoclicker.model.ColorCondition
+import io.github.emiliounitydev.autoclicker.model.DragStep
 import io.github.emiliounitydev.autoclicker.model.Guard
 import io.github.emiliounitydev.autoclicker.model.Mapping
 import io.github.emiliounitydev.autoclicker.model.PluginStep
@@ -41,6 +42,25 @@ private fun shot(name: String): Frame {
 
 class ModelTest {
     private val raidText = res("raid/raid_join.json").bufferedReader().readText()
+
+    @Test
+    fun dragEndHoldIsParsedAndKept() {
+        // raid_join: el arrastre de la lista acaba con el dedo quieto 0,5 s (sin inercia)
+        val drags = mutableListOf<DragStep>()
+        fun walk(steps: List<io.github.emiliounitydev.autoclicker.model.Step>) {
+            for (st in steps) when (st) {
+                is DragStep -> drags += st
+                is SubsequenceStep -> walk(st.steps)
+                is io.github.emiliounitydev.autoclicker.model.IfImageStep -> { walk(st.thenSteps); walk(st.elseSteps) }
+                else -> {}
+            }
+        }
+        walk(Sequence.parse(raidText).steps)
+        assertTrue("algún arrastre con end_hold_ms=500", drags.any { it.endHoldMs == 500 })
+        val d = drags.first { it.endHoldMs == 500 }
+        assertEquals(500, (d.deepCopy() as DragStep).endHoldMs)
+        assertEquals(500, d.toJson().optInt("end_hold_ms"))
+    }
 
     @Test
     fun pcSequenceRoundTrip() {
@@ -137,7 +157,7 @@ private class FakeDevice(
         taps += x to y
         transitions[screen]?.firstOrNull { (r, _) -> x in r[0]..r[2] && y in r[1]..r[3] }?.let { screen = it.second }
     }
-    override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int) { drags += x1 to y1 }
+    override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int, endHoldMs: Int) { drags += x1 to y1 }
     override suspend fun back() {}
     override fun frame(): Frame = frames.getOrPut(screen) { shot(screen) }
 }
@@ -149,7 +169,7 @@ class RestartAppTest {
         override val screenWidth = 900
         override val screenHeight = 1600
         override suspend fun tap(x: Int, y: Int, durationMs: Int) { taps += x to y }
-        override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int) {}
+        override suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int, endHoldMs: Int) {}
         override suspend fun back() {}
         override suspend fun restartApp(pkg: String, restMs: Long): Boolean { restarts += pkg; return true }
         override fun frame(): Frame? = null

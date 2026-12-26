@@ -56,7 +56,7 @@ class GestureBridge : Service() {
                 }
                 DRAG -> scope.launch {
                     val ok = svc.drag(d.getInt("x1"), d.getInt("y1"), d.getInt("x2"), d.getInt("y2"),
-                        d.getInt("ms"), d.getInt("hold"))
+                        d.getInt("ms"), d.getInt("hold"), d.getInt("endHold", 0))
                     send(reply, id, if (ok) OK else CANCELLED)
                 }
             }
@@ -157,10 +157,11 @@ object GestureClient {
     suspend fun tap(ctx: Context, x: Int, y: Int, ms: Int) = request(ctx, GestureBridge.TAP,
         Bundle().apply { putInt("x", x); putInt("y", y); putInt("ms", ms) }, ms + 3000L)
 
-    suspend fun drag(ctx: Context, x1: Int, y1: Int, x2: Int, y2: Int, ms: Int, hold: Int) =
+    suspend fun drag(ctx: Context, x1: Int, y1: Int, x2: Int, y2: Int, ms: Int, hold: Int, endHold: Int = 0) =
         request(ctx, GestureBridge.DRAG, Bundle().apply {
             putInt("x1", x1); putInt("y1", y1); putInt("x2", x2); putInt("y2", y2); putInt("ms", ms); putInt("hold", hold)
-        }, ms + hold + 3000L)
+            putInt("endHold", endHold)
+        }, ms + hold + endHold + 3000L)
 
     suspend fun back(ctx: Context) = request(ctx, GestureBridge.BACK)
     suspend fun home(ctx: Context) = request(ctx, GestureBridge.HOME)

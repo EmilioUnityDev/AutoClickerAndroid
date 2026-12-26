@@ -93,7 +93,21 @@ class ClickerAccessibilityService : AccessibilityService() {
         return dispatch(GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1).toLong()))
     }
 
-    suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int): Boolean {
+    suspend fun drag(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int, holdMs: Int, endHoldMs: Int = 0): Boolean {
+        if (endHoldMs > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // (Pausa inicial opcional) + desplazamiento + dedo quieto en el punto
+            // final antes de soltar: trazos encadenados; sin inercia al soltar.
+            val start = Path().apply { moveTo(x1.toFloat(), y1.toFloat()) }
+            var stroke = if (holdMs > 0) {
+                GestureDescription.StrokeDescription(start, 0, holdMs.toLong(), true).also { if (!dispatch(it)) return false }
+            } else null
+            val move = Path().apply { moveTo(x1.toFloat(), y1.toFloat()); lineTo(x2.toFloat(), y2.toFloat()) }
+            stroke = stroke?.continueStroke(move, 0, durationMs.coerceAtLeast(1).toLong(), true)
+                ?: GestureDescription.StrokeDescription(move, 0, durationMs.coerceAtLeast(1).toLong(), true)
+            if (!dispatch(stroke)) return false
+            val still = Path().apply { moveTo(x2.toFloat(), y2.toFloat()) }
+            return dispatch(stroke.continueStroke(still, 0, endHoldMs.toLong(), false))
+        }
         if (holdMs > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // Mantener pulsado y luego desplazarse: dos trazos encadenados.
             val p1 = Path().apply { moveTo(x1.toFloat(), y1.toFloat()) }
